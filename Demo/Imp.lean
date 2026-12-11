@@ -1055,9 +1055,9 @@ def fib_spec (n : Int) : Int :=
   else fib_spec (n - 1) + fib_spec (n - 2)
 termination_by n.toNat
 
-@[qualif] def q_gt1 (a : Int) : Prop := a > 1
-@[qualif] def q_eq_fib (v i : Int) : Prop := v = fib_spec i
-@[qualif] def q_eq_fib_pred (v i : Int) : Prop := v = fib_spec (i - 1)
+-- @[qualif] def q_gt1 (a : Int) : Prop := a > 1
+-- @[qualif] def q_eq_fib (v i : Int) : Prop := v = fib_spec i
+-- @[qualif] def q_eq_fib_pred (v i : Int) : Prop := v = fib_spec (i - 1)
 
 theorem fibLoop_correct (n : Int) :
   ⊧ (fun s => s "n" = n ∧ n ≥ 2)

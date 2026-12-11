@@ -40,8 +40,12 @@ jobs:
           build-args: "Flex Demo flex"
       - name: Run CLI
         run: .lake/build/bin/flex
-      - name: Check flex checkpoints
-        run: lake --log-level=error lean Tests/Flex.lean -- --error=hasSorry
+      - name: Run tests
+        run: |
+          lake --log-level=error lean Tests/Flex.lean -- --error=hasSorry
+          lake --log-level=error lean Tests/PA.lean  -- --error=hasSorry
+          lake --log-level=error lean Tests/CHC.lean -- --error=hasSorry
+          lake --log-level=error lean Tests/SMT.lean -- --error=hasSorry
       - name: Check RQ2 tooling
         run: |
           lake --log-level=error lean evaluation/RQ2/RQ2.lean -- --error=hasSorry

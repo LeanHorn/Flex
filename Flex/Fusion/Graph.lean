@@ -26,8 +26,7 @@ def exprDeps (e : Expr) : KM (List (KVar × KVar)) := do
   let deps ← flats.mapM exprFlatDeps
   return deps.flatten
 
-/-- Collect κ-vars from an Expr in left-to-right depth-first order,
-    matching the traversal order of `Constraint.kvars`. -/
+/-- Collect κ-vars from an Expr in left-to-right depth-first order. -/
 partial def exprKVarsOrdered (e : Expr) : KM (List KVar) := do
   let e ← whnf e
   if let some (l, r) := e.and? then

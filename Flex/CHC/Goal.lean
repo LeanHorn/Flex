@@ -5,8 +5,6 @@ namespace Flex.CHC
 
 open Lean Meta Elab Term
 
-initialize registerTraceClass `flex.chc
-
 /-- Stages of a backend invocation. -/
 inductive Stage where
   | prepare | exporting | solver | importing | certificate

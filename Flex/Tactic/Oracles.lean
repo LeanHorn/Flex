@@ -10,6 +10,6 @@ macro "flex_auto" hs:hints us:uord* : tactic =>
     set_option auto.smt.trust true  in
       auto $hs:hints $[$us:uord]*)
 
-/-- Run lean-smt with proof reconstruction and a two-second solver timeout. -/
+/-- Run lean-smt with proof reconstruction and a 10-second solver timeout. -/
 macro "flex_smt" hs:smtHints : tactic =>
   `(tactic| smt (timeout := some 10) $hs:smtHints)

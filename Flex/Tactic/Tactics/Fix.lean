@@ -282,7 +282,7 @@ private def runFix (oracle : PAOracle) (scrape : PAScrapeConfig)
 
     let residual := (← residualOut.get).toList
     setGoals residual
-    logInfo m!"fix: bridge built and assigned; \
+    trace[flex.synthesis] "fix: bridge built and assigned; \
       {residual.length} residual proof goal(s) left as c′."
     onCertification (← certification.get)
 

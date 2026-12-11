@@ -34,5 +34,4 @@ def substKVarInExpr (κ : KVar) (sol : Expr) (e : Expr) : Expr :=
           let paramFvars := ((κ.params.take n).map
             (fun p => Expr.fvar (FVarId.mk p))).toArray
           some (sol.replaceFVars paramFvars (args.extract 0 n))
-      -- return none
       else none

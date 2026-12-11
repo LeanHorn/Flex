@@ -57,4 +57,4 @@ def CounterLoop : Prop :=
                 k0 (res₀ + 1) (i₀ - 1) n₀))
 
 theorem CounterLoop_proof : CounterLoop := by
-  solve_fixpoint
+  flex

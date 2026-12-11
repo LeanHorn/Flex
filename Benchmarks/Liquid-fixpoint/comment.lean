@@ -53,4 +53,4 @@ def comment_vc : Prop :=
 set_option maxHeartbeats 1000000 in
 theorem test' : comment_vc := by
   zap
-  solve_fixpoint
+  flex

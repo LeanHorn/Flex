@@ -21,4 +21,4 @@ def sumRecOkProp : Prop :=
     ∧ (∀ y : Int, ∀ r : Int, κ1 r → 0 ≤ r)
 
 theorem sumRecOkProof : sumRecOkProp := by
-  solve_fixpoint
+  flex

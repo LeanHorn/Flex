@@ -32,4 +32,4 @@ def FibSumLoop := ∃ k0 : (a0 : Int) -> (a1 : Int) -> (a2 : Int) -> Prop,
 --   0 <= i /\ i <= n /\ total = fib_spec_sum i
 
 def FibSumLoop_proof : FibSumLoop := by
-  solve_fixpoint
+  flex

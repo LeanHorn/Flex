@@ -33,4 +33,4 @@ def StressTest :=
           k ip ap cp lo₁ hi₁ n₁))
 
 theorem stressProof : StressTest := by
-  solve_fixpoint
+  flex

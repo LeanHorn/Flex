@@ -12,7 +12,7 @@ import Flex.Tactic
 
   Every existential — both `seq` midpoints and `cwhile` invariants — has type
   `NaryProp inScope.length` (or a derived scope), yielding one argument per variable
-  currently in scope.  The result is directly solvable by `solve_fixpoint`.
+  currently in scope.  The result is directly solvable by `flex`.
 
   Soundness: if the CHC system is satisfiable, then `ValidHoareTriple pre c post`.
 -/

@@ -34,4 +34,4 @@ def lhListAppendSet : Prop :=
       ∧ (∀ a3 : List Int, k0 a3 xs1 xs2 → a3 = xs1 ++ xs2)
 
 theorem lhListAppendSetProof : lhListAppendSet := by
-  solve_fixpoint
+  flex

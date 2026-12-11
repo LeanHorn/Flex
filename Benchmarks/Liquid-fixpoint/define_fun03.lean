@@ -15,4 +15,4 @@ def lhMapProp : Prop :=
     ∧ foo moo
 
 theorem lhMapProof : lhMapProp := by
-  solve_fixpoint
+  flex

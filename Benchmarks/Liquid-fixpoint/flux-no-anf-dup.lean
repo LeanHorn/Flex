@@ -45,4 +45,4 @@ def fluxNoAnfDup : Prop :=
           ∧ (∀ a10 : List Adt0, k1 a10 s a9 → a10 = s))
 
 theorem fluxNoAnfDup_proof : fluxNoAnfDup := by
-  solve_fixpoint
+  flex

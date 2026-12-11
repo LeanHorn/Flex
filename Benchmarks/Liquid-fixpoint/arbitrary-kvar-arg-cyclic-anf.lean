@@ -58,4 +58,4 @@ def arbitraryKvarArgCyclicAnf : Prop :=
               ∧ (k2 a11_plus p00 p01)))
 
 theorem arbitraryKvarArgCyclicAnf_proof : arbitraryKvarArgCyclicAnf := by
-  solve_fixpoint
+  flex

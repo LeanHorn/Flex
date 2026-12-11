@@ -141,7 +141,7 @@ mutual
 end
 
 /-- Top-level: produce a closed Lean `Prop` (parameterized by a κ-assignment)
-    to hand to `solve_fixpoint`. The user writes `∃ κ, topVC κ [] e t`. -/
+    to hand to `flex`. The user writes `∃ κ, topVC κ [] e t`. -/
 @[simp]
 def topVC (κ : KEnv) (Γ : TEnv) (e : Exp) (t : Ty) : Prop :=
   match check Γ e t with

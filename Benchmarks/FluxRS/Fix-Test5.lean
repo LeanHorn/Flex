@@ -48,4 +48,4 @@ def Pop2 := ∃ k0 : (a0 : Int) -> (a1 : Int) -> Prop,
      )
 
 theorem Pop2_proof : Pop2 := by
-  solve_fixpoint
+  flex

@@ -72,4 +72,4 @@ def scrape00Prop : Prop :=
 
 set_option maxRecDepth 1000 in
 theorem scrape00Proof : scrape00Prop := by
-  solve_fixpoint
+  flex

@@ -22,4 +22,4 @@ def NoKappaArith : Prop :=
                     (v₀ + v₁) + v₂ < 30
 
 theorem NoKappaArith_proof : NoKappaArith := by
-  solve_fixpoint
+  flex

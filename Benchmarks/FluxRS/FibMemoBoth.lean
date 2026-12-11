@@ -50,4 +50,4 @@ def FibMemoBoth :=
 @[qualif] def q_ge_zero     (v   : Int) : Prop := 0 ≤ v                     -- from `usize` (≥ 0)
 
 theorem FibMemoBoth_proof : FibMemoBoth := by
-  solve_fixpoint
+  flex

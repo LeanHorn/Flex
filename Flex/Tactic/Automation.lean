@@ -583,7 +583,7 @@ def synthOracle : PASynthOracle := fun targets => do
       {pending.size - (unknown results).size} valid, {(← IO.monoMsNow) - start}ms"
     return results
 
-/-- The structural walk used by `solve_fixpoint`, with checked leaf proofs and
+/-- The structural walk used by `flex`, with checked leaf proofs and
 finite progress. Definitions are retried only after their target changes; goals
 that still mention unresolved predicates are retained for the caller. -/
 private def dischargeImpl (oracle : Flex.CHC.ProofOracle) : TacticM Unit := do

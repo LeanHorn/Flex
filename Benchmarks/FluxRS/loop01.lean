@@ -16,4 +16,4 @@ def Test := ∃ k0 : (a0 : Int) → (a1 : Int) → Prop,
       k0 res₁ i₁))
 
 theorem testProof : Test := by
-  solve_fixpoint
+  flex

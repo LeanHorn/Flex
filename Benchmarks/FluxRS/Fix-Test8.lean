@@ -25,11 +25,11 @@ def SimpleLoop1 :=
 theorem SimpleLoopProof : SimpleLoop1 := by
   unfold SimpleLoop1
   zap
-  fixpoint
+  fix
 
 theorem SimpleLoopProof' : SimpleLoop := by
   unfold SimpleLoop
   zap
-  solve_fixpoint
+  flex
   -- zap
   -- fixpoint

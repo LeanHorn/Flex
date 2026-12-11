@@ -48,4 +48,4 @@ def AppendTest := ∃ k0 : (a0 : Int) -> (a1 : Int) -> (a2 : Int) -> Prop,
        (a'₃ = (n1₀ + n2₀)))
 
 theorem Append_proof : AppendTest := by
-  solve_fixpoint
+  flex

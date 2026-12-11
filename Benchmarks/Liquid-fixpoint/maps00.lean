@@ -18,4 +18,4 @@ def maps00Prop : Prop :=
           ∧ (∀ v : Int, v = m2 30 → v = 0))
 
 theorem maps00Proof : maps00Prop := by
-  solve_fixpoint
+  flex

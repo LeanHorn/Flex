@@ -4,6 +4,8 @@ import Mathlib.Data.Real.Basic
 import Flex.Tactic.Tactics.Spacer
 import Flex.Tactic.Tactics.Eldarica
 
+-- Run deadline-limited synthesis serially, including on small CI runners.
+set_option Elab.async false
 
 def ex1 : Prop :=
   ∃ κ : Int → Int → Prop,
@@ -17,7 +19,7 @@ theorem ex1Proof' : ex1 := by
   grind
 
 theorem ex1Proof : ex1 := by
-  solve_fixpoint
+  flex
 
 def ex2 : Prop :=
     ∃ κx : Int → Int → Int → Int → Prop, ∃ κy : Int → Int → Int → Int → Prop,
@@ -39,7 +41,7 @@ theorem ex2Proof' : ex2 := by
   grind
 
 theorem ex2Proof : ex2 := by
-  solve_fixpoint
+  flex
 
 
 def ex3 : Prop :=
@@ -54,7 +56,7 @@ theorem ex3Proof' : ex3 := by
   grind
 
 theorem ex3Proof : ex3 := by
-  solve_fixpoint
+  flex
 
 -- ex4: Three-step chain: inc → dec → inc
 -- ex4 x = inc (dec (inc x))  =  x+1 ≥ 0
@@ -75,7 +77,7 @@ theorem ex4Proof' : ex4 := by
   all_goals grind
 
 theorem ex4Proof : ex4 := by
-  solve_fixpoint-- zap
+  flex-- zap
 
 -- ex5: Three-step chain: dec → inc → inc
 -- ex5 x = inc (inc (dec x))  =  x+1 ≥ 0
@@ -93,10 +95,10 @@ def ex5 : Prop :=
 theorem ex5Proof' : ex5 := by
   unfold ex5 -- zap
   zap
-  fixpoint
+  fix
 
 theorem ex5Proof : ex5 := by
-  solve_fixpoint-- zap
+  flex-- zap
 
 
 -- ex6: Two independent paths, each checked separately
@@ -115,10 +117,10 @@ def ex6 : Prop :=
 theorem ex6Proof' : ex6 := by
   unfold ex6
   zap
-  fixpoint
+  fix
 
 theorem ex6Proof : ex6 := by
-  solve_fixpoint-- zap
+  flex-- zap
 
 -- ex7: Diamond — two sources flow into one κ, then one consumer
 -- ex7 x = let ys = [inc x, dec x] in inc (last ys)  ≥ 0
@@ -152,7 +154,7 @@ def ex8 : Prop :=
           ∀ ν : Int, ν = a + 1 + y → 0 ≤ ν)
 
 theorem ex8Proof : ex8 := by
-  solve_fixpoint
+  flex
 
 theorem ex8Proof' : ex8 := by
   unfold ex8
@@ -175,7 +177,7 @@ def ex9 : Prop :=
         ∀ ν : Int, ν = c - 1 → 0 ≤ ν)
 
 theorem ex9Proof : ex9 := by
-  try solve_fixpoint
+  try flex
 
 theorem ex9Proof' : ex9 := by
   unfold ex9
@@ -197,7 +199,7 @@ def ex10 : Prop :=
         ∀ ν : Int, ν = y + 2 → 0 ≤ ν)
 
 theorem ex10Proof : ex10 := by
-  solve_fixpoint
+  flex
 
 theorem ex10Proof' : ex10 := by
   unfold ex10
@@ -221,7 +223,7 @@ def ex11 : Prop :=
     ∧ (∀ c : Int, κ3 c x → 0 ≤ c)
 
 theorem ex11Proof : ex11 := by
-  solve_fixpoint
+  flex
 
 theorem ex11Proof' : ex11 := by
   unfold ex11
@@ -260,7 +262,7 @@ theorem ex12Proof' : ex12 := by
   all_goals grind
 
 theorem ex12Proof : ex12 := by
-  try solve_fixpoint
+  try flex
 
 -- ex13: 3-κ chain with nested binders and cross-flow
 -- Given 0 ≤ x, let a = x-1, b = x+1:
@@ -290,7 +292,7 @@ theorem ex13Proof' : ex13 := by
   all_goals grind
 
 theorem ex13Proof : ex13 := by
-  solve_fixpoint
+  flex
 
 -- ex14: 4-κ chain with nested binders, cross-flow, and merge
 -- Given 0 ≤ x, let a = x-1, b = x+1, c = x:
@@ -330,7 +332,7 @@ theorem ex14Proof' : ex14 := by
   all_goals grind
 
 theorem ex14Proof : ex14 := by
-  solve_fixpoint
+  flex
 
 -- Nat refinement: predecessor is less than input
 def ex_nat : Prop :=
@@ -341,7 +343,7 @@ def ex_nat : Prop :=
     ∧ (∀ m : Nat, κ m n → m < n)
 
 theorem ex_natProof : ex_nat := by
-  solve_fixpoint
+  flex
 
 theorem ex_natProof' : ex_nat := by
   unfold ex_nat
@@ -363,7 +365,7 @@ theorem ex_boolProof' : ex_bool := by
   all_goals grind
 
 theorem ex_boolProof : ex_bool := by
-  solve_fixpoint
+  flex
 
 
 @[grind]
@@ -381,7 +383,7 @@ def ex_pair : Prop :=
       ∧ (∀ p : Point, κ p → 0 ≤ p.x ∧ 0 ≤ p.y)
 
 theorem ex_pairProof : ex_pair := by
-  solve_fixpoint
+  flex
 
 theorem ex_pairProof' : ex_pair := by
   unfold ex_pair
@@ -404,7 +406,7 @@ theorem ex_prodProof' : ex_prod := by
   all_goals grind
 
 theorem ex_prodProof : ex_prod := by
-  solve_fixpoint
+  flex
 
 -- User-defined function in refinement
 @[simp]
@@ -423,7 +425,7 @@ theorem ex_userfnProof' : ex_userfn := by
   simp_all
 
 theorem ex_userfnProof : ex_userfn := by
-  solve_fixpoint
+  flex
 
 
 -- ex_stress: 5-κ extreme test — chain + diamond + 3-way merge + cross-flow + nested binders
@@ -495,4 +497,4 @@ theorem ex_stressProof' : ex_stress := by
   all_goals grind
 
 theorem ex_stressProof : ex_stress := by
-  solve_fixpoint
+  flex

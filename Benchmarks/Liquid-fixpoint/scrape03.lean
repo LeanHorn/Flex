@@ -38,5 +38,6 @@ def scrape03 : Prop :=
             ∧ extractBit (computeV a1) 5 = false)
 
 theorem scrape03_proof : scrape03 := by
-  solve_fixpoint
-  -- all_goals bv_decide
+  flex
+  -- flex's checked closers skip `bv_decide`.
+  all_goals (and_intros <;> intros <;> simp only [extractBit, computeV] <;> bv_decide)

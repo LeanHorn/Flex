@@ -64,4 +64,4 @@ def scrape02 : Prop :=
 
 -- set_option maxHeartbeats 6400000 in
 theorem scrape02_proof : scrape02 := by
-  solve_fixpoint
+  flex

@@ -29,4 +29,4 @@ def FibFibSlow :=
     (1 = (fib_spec_fib n₀)))
 
 theorem FibFibSlow_proof : FibFibSlow := by
-  solve_fixpoint
+  flex

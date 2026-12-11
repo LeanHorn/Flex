@@ -30,4 +30,4 @@ def FibSqrt := ∃ k0 : (a0 : Int) -> (a1 : Int) -> Prop,
     )
 
 theorem fibsqrtproof : FibSqrt := by
-  solve_fixpoint
+  flex

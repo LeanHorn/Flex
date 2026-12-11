@@ -25,4 +25,4 @@ def sumRec3Prop : Prop :=
       ∧ (∀ z : Int, κ0 z x → ∀ v : Int, v = x + z → v > 100)
 
 theorem sumRec3Proof : sumRec3Prop := by
-  solve_fixpoint
+  flex

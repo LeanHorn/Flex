@@ -40,4 +40,4 @@ def FibFibFast := ∃ k0 : (a0 : Int) -> (a1 : Int) -> (a2 : Int) -> (a3 : Int) 
 -- def q_eq_fib_pred (v i : Int) : Prop := v = fib_spec_fib (i - 1)
 
 theorem FibFibFast_proof : FibFibFast := by
-  fix
+  flex

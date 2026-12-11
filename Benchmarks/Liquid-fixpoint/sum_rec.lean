@@ -57,4 +57,4 @@ def sumRecProp : Prop :=
     ∧ (∀ y : Int, ∀ r : Int, κ1 r y → 0 ≤ r)
 
 theorem sumRecProof : sumRecProp := by
-  solve_fixpoint
+  flex

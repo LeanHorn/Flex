@@ -16,4 +16,4 @@ def lhSetProp : Prop :=
         ∀ _x : Int, xs = a0 :: a1 → xs ≠ [])
 
 theorem lhSetProof : lhSetProp := by
-  solve_fixpoint
+  flex

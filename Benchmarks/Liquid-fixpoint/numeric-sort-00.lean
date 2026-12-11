@@ -21,4 +21,4 @@ def numericSort00Prop : Prop :=
     ∧ (∀ y : Int, ∀ r : Int, κ1 r → 0 ≤ r)
 
 theorem numericSort00Proof : numericSort00Prop := by
-  solve_fixpoint
+  flex

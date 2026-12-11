@@ -30,4 +30,4 @@ def TestEx := ∃ k0 : (a0 : Int) -> (a1 : Int) -> (a2 : Int) -> (a3 : Int) -> P
          )
 
 theorem testProof : TestEx := by
-  solve_fixpoint
+  flex

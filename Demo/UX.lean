@@ -14,8 +14,7 @@ import Flex
     * `κinv`  — **cyclic**: has a self-loop (`κinv i → κinv (i-1)`).
                 Solved by *predicate abstraction* (Houdini).
 
-  Pipeline:  `reorderKs` (reorder + explode) → `sol`/`zap` (acyclic) →
-             `fixpoint` (cyclic).  `solve_fixpoint` is all of it at once.
+  Pipeline:  `zap` (acyclic) → `fix` (cyclic).  `flex` is all of it at once.
 -/
 
 -- Qualifier bank for predicate abstraction: the atoms PA may conjoin per κ.
@@ -34,53 +33,22 @@ def ex : Prop :=
     ∧ (∀ i : Int, κinv i x → 0 ≤ i)                   -- check: κinv ⊑ {0 ≤ ν}
 
 -- ───────────────────────────────────────────────────────────────────────────
--- 1.  `reorderKs` — reorder the ∃-chain (cyclic first) and EXPLODE it into
---      one synthesis subgoal per κ, plus the constraint body.
--- ───────────────────────────────────────────────────────────────────────────
--- Before:  ⊢ ∃ κseed κinv, P(κseed, κinv)
--- After:   case κinv   ⊢ Int → Int → Prop      -- cyclic, hoisted to the top
---          case κseed  ⊢ Int → Int → Prop      -- acyclic
---                      ⊢ ∀ x, 0 ≤ x → P(?κseed, ?κinv)
--- Each κ is now a *named* synthesis subgoal holding a scoped metavar; the last
--- goal is the residual constraint. This is the manual front-end the rest automate.
-example : ex := by
-  unfold ex
-  -- rewriteKs
-  reorderKs
-  case κinv  => exact fun ν _ => 0 ≤ ν      -- κinv  := λ ν _. 0 ≤ ν
-  case κseed => exact fun ν x => ν = x      -- κseed := λ ν x. ν = x
-  grind                                     -- discharge the now-instantiated body
-
--- ───────────────────────────────────────────────────────────────────────────
--- 2.  `sol` (`solK1`) — solve ONE acyclic κ: synthesize its witness, bind it in
---      the context by name, and substitute it away. One fewer existential.
--- ───────────────────────────────────────────────────────────────────────────
--- Before:  ⊢ ∃ κseed κinv, P(κseed, κinv)
--- After:   κseed : Int → Int → Prop := ⋯     -- witness synthesized, bound by name
---          ⊢ ∃ κinv, P'(κinv)                -- one fewer ∃; κseed referenced by name
--- (`solve_fixpoint` then finishes the cyclic κinv; here it just closes the rest.)
-example : ex := by
-  unfold ex
-  solK1 κseed
-  solve_fixpoint
-
--- ───────────────────────────────────────────────────────────────────────────
--- 3.  `zap` (= the `elim` step) then `fixpoint`.
+-- 1.  `zap` (= the `elim` step) then `fix`.
 --      `zap` eliminates ALL acyclic κ's at once (repeated sol+elim), leaving
---      the cyclic κ's as an existential; `fixpoint` runs predicate abstraction.
+--      the cyclic κ's as an existential; `fix` runs predicate abstraction.
 -- ───────────────────────────────────────────────────────────────────────────
 -- After `zap`:    ⊢ ∃ κinv, P''(κinv)
 --   κseed is gone: head occurrences `… → κseed ν x` collapse to `True`, and
 --   hypothesis occurrences `κseed v x → …` are replaced by κseed's solution.
--- After `fixpoint`:  PA finds κinv := 0 ≤ ν, discharging everything.
+-- After `fix`:  PA finds κinv := 0 ≤ ν, discharging everything.
 example : ex := by
   unfold ex
   zap
-  fixpoint
+  fix
 
 -- ───────────────────────────────────────────────────────────────────────────
--- 4.  `solve_fixpoint` — zap ⨾ fixpoint fused into one push-button tactic.
+-- 2.  `flex` — zap ⨾ fix fused into one push-button tactic.
 -- ───────────────────────────────────────────────────────────────────────────
 example : ex := by
   unfold ex
-  solve_fixpoint
+  flex

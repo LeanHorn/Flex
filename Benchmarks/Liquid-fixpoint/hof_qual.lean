@@ -49,4 +49,4 @@ def hofQual : Prop :=
 
 set_option maxHeartbeats 800000 in
 theorem hofQual_proof : hofQual := by
-  solve_fixpoint
+  flex

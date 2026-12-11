@@ -7,7 +7,7 @@ def existsOddityProp : Prop :=
     ∧ (∀ a2 : Int, ∀ _x : Int, a2 = 0 → κ0 a2)
 
 theorem existsOddityProof : existsOddityProp := by
-  solve_fixpoint
+  flex
 
 theorem test : existsOddityProp := by
   zap

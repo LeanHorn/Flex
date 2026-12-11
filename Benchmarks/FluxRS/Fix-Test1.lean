@@ -42,10 +42,10 @@ def KappaPropArg : Prop :=
                     (k₂ > 0 → k2 (k₂ - 1) k₀ k₁ a'₁))))
 
 theorem KappaPropArg_proof : KappaPropArg := by
-  solve_fixpoint
+  flex
 
 theorem KappaPropArg_proof' : KappaPropArg := by
   zap
-  fixpoint
+  fix
   all_goals grind
   

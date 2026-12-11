@@ -66,4 +66,4 @@ def scrape01Prop : Prop :=
               κ0 a6 a0 a1 ∧ κ1 a5 a6 a0 a1))
 
 theorem scrape01Proof : scrape01Prop := by
-  solve_fixpoint
+  flex

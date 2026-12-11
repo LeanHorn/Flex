@@ -58,4 +58,4 @@ def MinIndex := ∃ k0 : (a0 : Int) -> (a1 : Int) -> (a2 : Int) -> Prop,
         )
 
 theorem MinIndex_proof : MinIndex := by
-  solve_fixpoint
+  flex

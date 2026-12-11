@@ -50,7 +50,7 @@ example (κ : KEnv) : topVC κ [] ex1Exp ex1Ty := by
              Cstr.interp, Cstr.triv, Refinement.openBVar,
              Formula.openBVar, Term.openBVar, REnv.update, REnv.write,
              Refinement.interp, Formula.interp, Term.interp]
-  solve_fixpoint
+  flex
 
 /-! ## Example 2: identity `λx. x ⇐ Pos → Pos` -/
 
@@ -82,7 +82,7 @@ example (κ : KEnv) : topVC κ [] ex3Exp ex3Ty := by
 
   Original used `make_horn_under_k [List.lookup]; solve_fixpoint`.
   Here the κ surfaces from `Refinement.interp`'s `.kapp` case (post-stratification)
-  and is discharged via the now fully-proven `check_sound` + `solve_fixpoint`. -/
+  and is discharged via the now fully-proven `check_sound` + `flex`. -/
 
 attribute [local simp] check synth sub EVar.fresh implyBindCstr prim self Refinement.interp Formula.interp TEnv.dom
 attribute [local simp] Cstr.interp Cstr.triv Refinement.openBVar Formula.openBVar Term.openBVar REnv.update REnv.write
@@ -168,7 +168,7 @@ abbrev tyEq : Ty :=
 
 example (κ : KEnv) : topVC κ [] exEq tyEq := by
   simp [topVC, exEq, tyEq]
-  solve_fixpoint
+  flex
 
 /-! ## `exMax`: `λx. λy. let c = x ≤ y in if c then y else x`. -/
 
@@ -293,8 +293,7 @@ example :
   simp [topVC]
   intro_kenv
   simp [mkKEnv, liftKPred]
-  solve_fixpoint
-  exact ⟨REnv.empty⟩
+  flex
 
 /-! ## κ-example with `ty_xk`: same shape, output type `IntN 99` -/
 
@@ -306,8 +305,7 @@ example :
   simp [topVC]
   intro_kenv
   simp [mkKEnv, List.lookup, liftKPred]
-  solve_fixpoint
-  exact ⟨REnv.empty⟩
+  flex
 
 /-! ## Example 3: `let z = 5 in z ⇐ Pos` -/
 

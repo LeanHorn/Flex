@@ -145,7 +145,7 @@ set_option maxHeartbeats 1600000 in
 theorem SortQuicksortRange_proof : SortQuicksortRange := by
   unfold SortQuicksortRange
   zap
-  solve_fixpoint
+  flex
 
 theorem SortQuicksortRange_proof' : SortQuicksortRange := by
   unfold SortQuicksortRange

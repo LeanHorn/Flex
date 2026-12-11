@@ -957,7 +957,7 @@ def dec_while : Decorated :=
 example : dec_while.outerTriple := by
   apply verification_correct
   dsimp [Decorated.vconds, dec_while, vcond, assertImplies, DCom.postQ]
-  solve_fixpoint
+  flex
 
 theorem while_correct : dec_while.outerTriple := by
   apply verification_correct
@@ -995,7 +995,7 @@ theorem slow_correct : dec_slow.outerTriple := by
   apply verification_correct
   dsimp [Decorated.vconds, dec_slow, vcond, assertImplies, DCom.postQ,
         Inv_slow, State.update]
-  solve_fixpoint
+  flex
 
 /-! ### Invariant inference for While -/
 

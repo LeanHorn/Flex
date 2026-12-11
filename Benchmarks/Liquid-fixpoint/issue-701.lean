@@ -13,4 +13,4 @@ def issue701 : Prop :=
   ∀ x : MyData (List Int), 0 ∈ x.field1 → 0 ∈ x.field1
 
 theorem issue701_proof : issue701 := by
-  solve_fixpoint
+  flex

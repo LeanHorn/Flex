@@ -34,4 +34,4 @@ def MkPairsSimple :=
           k0 i₁ res₁ px₁ py₁ a₀))
 
 theorem mkPairsProof : MkPairsSimple := by
-  solve_fixpoint
+  flex

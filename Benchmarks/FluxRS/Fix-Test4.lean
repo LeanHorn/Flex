@@ -60,4 +60,4 @@ def Test03 := ∃ k0 : (a0 : Int) → Prop,
                       k9 a'₁₅ → a'₁₅ > 0)
 
 theorem Test03_proof : Test03 := by
-  solve_fixpoint
+  flex

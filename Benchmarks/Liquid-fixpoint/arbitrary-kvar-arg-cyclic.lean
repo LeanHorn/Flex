@@ -38,4 +38,4 @@ def arbitraryKvarArgCyclic : Prop :=
             ∧ (k2 (a1.fld01 + 1) p0.fld00 p0.fld01)))
 
 theorem arbitraryKvarArgCyclic_proof : arbitraryKvarArgCyclic := by
-  solve_fixpoint
+  flex

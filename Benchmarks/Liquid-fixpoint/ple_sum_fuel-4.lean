@@ -11,4 +11,4 @@ def pleSumFuel4Prop : Prop :=
 
 -- needs much more automation due to bounded x ≤ 5
 theorem pleSumFuel4Proof : pleSumFuel4Prop := by
-  solve_fixpoint
+  flex

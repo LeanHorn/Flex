@@ -14,16 +14,12 @@ structure ScopedSolPres where
   nOr      : Nat    -- one-sided `∧` routings above the LCA (→ orPath bits)
   deriving Inhabited
 
-/-- `exprSolScopedPres κ e` — the structure-preserving analog of
-    `exprSolScoped`. Descends the κ-free prefix through `∀`-binders **and**
+/-- `exprSolScopedPres κ e` — the structure-preserving scoped solution of `κ`.
+    Descends the κ-free prefix through `∀`-binders **and**
     one-sided `∧` routings, param-matching value binders and counting the
     prefix, stops at the LCA (first `∧` with κ in both branches, or a κ-leaf,
     or a non-mapping value binder), and runs `exprSol1Pres` there so the
-    below-LCA `∧`↔`∨` mirror survives for `cert`/`nav`.
-
-    Mirrors `exprSolScoped` (Strip.lean) verbatim apart from: the `∧`-routing
-    branch, the `(nB,nG,nOr)` prefix counters, and `exprSol1Pres` (preserving)
-    in `finalize` instead of `exprSol1` (branch-stripping). -/
+    below-LCA `∧`↔`∨` mirror survives for `cert`/`nav`. -/
 partial def exprSolScopedPres (κ : KVar) (e : Expr) : KM ScopedSolPres := do
   goStrip κ e [] 0 0 0
 where

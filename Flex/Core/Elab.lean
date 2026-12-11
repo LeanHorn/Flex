@@ -69,7 +69,7 @@ where
         let (_, pTypes) ← collectArrowTypes tyBind
         -- Canonical parameter names `z0, ..., z(n-1)` with `n = |pTypes|`, so every
         -- κ-solution is written over `κ(z0, ..., z(n-1))` regardless of how a clause
-        -- names its arguments (`exprSol1` emits them, `solToWitnessExpr` binds them).
+        -- names its arguments (`exprSol1Pres` emits them, `solToWitnessExpr` binds them).
         let canonParams := (List.range pTypes.length).map fun i => Name.mkStr1 s!"z{i}"
         -- Create the `κ`-variable
         let kvar : KVar := {

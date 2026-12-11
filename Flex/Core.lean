@@ -6,3 +6,4 @@ import Flex.Core.Pretty
 import Flex.Core.Simplify
 import Flex.Core.SubstK
 import Flex.Core.Elab
+import Flex.Core.Exists

@@ -1,4 +1,3 @@
-import Flex.Tactic.Tactics.RewriteKs
 import Flex.Tactic.Utils
 import Flex.Core
 import Flex.Preprocess.Cleanup

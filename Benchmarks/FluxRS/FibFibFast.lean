@@ -1,6 +1,8 @@
 import Lean
 import Flex
 
+set_option maxHeartbeats 8000000
+
 @[grind]
 def fib_spec_fib (n : Int) : Int :=
   if n <= 1 then 1

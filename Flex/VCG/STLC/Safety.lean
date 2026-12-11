@@ -768,7 +768,7 @@ theorem type_safety {κ : KEnv} {e : Exp} {t : Ty} (h : Hastype κ [] e t) :
 
 /-! ## T4 — End-to-end VCGen safety
 
-  The POPL headline: VCGen soundness composes with the logical-relations
+  VCGen soundness composes with the logical-relations
   fundamental lemma to give end-to-end refinement type safety for `topVC`. -/
 
 theorem vcgen_safety {κ : KEnv} {e : Exp} {t : Ty}

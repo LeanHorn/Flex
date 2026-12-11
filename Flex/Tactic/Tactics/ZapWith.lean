@@ -2,7 +2,6 @@ import Lean
 import Aesop
 
 import Flex.Core
-import Flex.Fusion
 import Flex.Zap
 import Flex.PA.Check
 import Flex.Tactic.Utils

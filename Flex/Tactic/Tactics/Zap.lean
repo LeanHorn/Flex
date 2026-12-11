@@ -1,7 +1,6 @@
 import Flex.Tactic.Utils
 import Flex.Core
 import Flex.Preprocess.Cleanup
-import Flex.Fusion
 import Flex.Zap
 
 open Lean Meta Elab Tactic

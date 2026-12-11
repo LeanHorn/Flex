@@ -4,9 +4,6 @@ import Flex.Core
 
 import Flex.Preprocess
 
--- Fusion algorithm
-import Flex.Fusion
-
 -- Proof producing local refinement type inference
 import Flex.Zap
 

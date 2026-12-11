@@ -2,7 +2,7 @@ import Flex.PA.Check
 import Flex.CHC.Process
 import Flex.CHC.Export
 import Flex.SMT.Encode
-import Flex.Fusion.Flatten
+import Flex.Core.Flatten
 
 register_option flex.automation.sourcePredicates : Bool := {
   defValue := false

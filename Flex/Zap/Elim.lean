@@ -1,7 +1,4 @@
 import Flex.Core
-import Flex.Fusion.Flatten
-import Flex.Fusion.Graph
-import Flex.Fusion.Strip
 
 open Lean Meta
 

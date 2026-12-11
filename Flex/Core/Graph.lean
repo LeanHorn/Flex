@@ -1,7 +1,7 @@
 import Lean
 
-import Flex.Core
-import Flex.Fusion.Flatten
+import Flex.Core.Monad
+import Flex.Core.Flatten
 
 open Lean Meta
 
@@ -163,3 +163,11 @@ def classifyKVars (allKs : List KVar) (deps : List (KVar × KVar)) :
     elimVars.contains u && elimVars.contains v
   let elimVars := topoSortAcyclic elimVars elimDeps
   (elimVars, cutVars)
+
+/-- Partition predicates into `(elimVars, cutVars)`. Elimination variables are
+ordered so their dependencies are eliminated first. Cut variables remain unknown;
+removing them from the dependency graph makes the remaining graph acyclic. -/
+def exprPartitionKVars (e : Expr) : KM (List KVar × List KVar) := do
+  let allKs := (← exprKVarsOrdered e).eraseDups
+  let deps  ← exprDeps e
+  return classifyKVars allKs deps

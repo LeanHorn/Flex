@@ -1,4 +1,4 @@
-import Flex.Fusion.Flatten
+import Flex.Core.Flatten
 import Flex.SMT.Decode
 import Smt2Lean.Chc
 

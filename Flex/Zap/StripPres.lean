@@ -1,4 +1,4 @@
-import Flex.Fusion.Strip
+import Flex.Zap.Strip
 import Flex.Zap.Sol1
 
 open Lean Meta

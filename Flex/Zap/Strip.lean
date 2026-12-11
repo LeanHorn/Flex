@@ -1,5 +1,4 @@
 import Flex.Core
-import Flex.Fusion.Graph
 
 open Lean Meta
 
@@ -92,11 +91,3 @@ def findOuterBinderProjFolds (κ : KVar) (binderFvar : FVarId) (body : Expr) :
                        && argi.getAppFn.isConst
       if isProjOfX && kArgsList.all (fun args => args[i]? == some argi)
       then some (argi, i) else none
-
-/-- Partition predicates into `(elimVars, cutVars)`. Elimination variables are
-ordered so their dependencies are eliminated first. Cut variables remain unknown;
-removing them from the dependency graph makes the remaining graph acyclic. -/
-def exprPartitionKVars (e : Expr) : KM (List KVar × List KVar) := do
-  let allKs := (← exprKVarsOrdered e).eraseDups
-  let deps  ← exprDeps e
-  return classifyKVars allKs deps

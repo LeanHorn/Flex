@@ -1,6 +1,6 @@
 import Flex.Tactic.Tactics.Fix
 import Flex.Tactic.Tactics.Zap
-import Flex.Fusion.Flatten
+import Flex.Core.Flatten
 
 namespace PADischargeTests
 

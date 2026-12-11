@@ -1,4 +1,4 @@
-import Flex.Fusion
+import Flex.Core
 import Flex.Tactic.Utils
 import Flex.PA.Fixpoint
 import Flex.PA.Cert

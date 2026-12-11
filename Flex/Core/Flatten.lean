@@ -1,5 +1,4 @@
-
-import Flex.Core
+import Flex.Core.Monad
 
 open Lean Meta
 /-- Flatten: split `And` at top level, distribute `∀` over `And`.

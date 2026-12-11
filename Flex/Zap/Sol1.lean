@@ -22,74 +22,39 @@ structure necessary to construct elimination proofs.
 Each node is visited once: `solve` also returns whether κ occurs,
 so `∧` does not re-scan its children. -/
 
+/-- Takes the attempt result, and returns a bool representing presence of `κ` in `e`.
+  If attempt led to failure, then run `e.containsMVar κ.mvarId` instead. -/
+private def occursIn (κ : KVar) (e : Expr) : Except Exception (Expr × Bool) → Bool
+  | .ok (_, has)  => has
+  | .error _      => e.containsMVar κ.mvarId
+
+/-- Take the result and return the solution if the side is not dropped, else `False`.
+  A kept side that failed rethrows its error. -/
+private def pick (result : Except Exception (Expr × Bool)) (dropped : Bool) : KM Expr :=
+  if dropped then return mkConst ``False
+  else Prod.fst <$> MonadExcept.ofExcept result
+
+/-- Check if `e` is `p → q` with p : Prop -/
+private def isGuard (e : Expr) : MetaM Bool := do
+  if e.isForall
+    then return (← whnf (← inferType e.bindingDomain!)).isProp
+    else return false
+
+/-- Create an existential term `∃ x. b` for the local `x: dom` -/
+private def mkExistsOver (name : Name) (dom x b : Expr) : MetaM Expr := do
+  return mkApp2 (mkConst ``Exists [← getLevel dom]) dom (.lam name dom (b.abstract #[x]) .default)
+
+/-- `κ a₁ … aₙ` ↦ `z₁ = a₁ ∧ … ∧ zₙ = aₙ` (`True` when `n = 0`). -/
+private def kappaEqs (κ : KVar) (args : Array Expr) : MetaM Expr := do
+  -- `Eq`'s level is `ty`'s; a dependent `ty` (loose bvars) is measured through `ai` instead.
+  let eqs ← (κ.params.zip (args.toList.zip κ.paramTypes)).mapM fun (pi, (ai, ty)) => do
+    let lvl ← getLevel (← if ty.hasLooseBVars then inferType ai else pure ty)
+    return mkApp3 (mkConst ``Eq [lvl]) ty (.fvar (FVarId.mk pi)) ai
+  return match eqs with
+    | []         => mkConst ``True
+    | eq :: rest => rest.foldl mkAnd eq
+
 mutual
-
-/-- The solution of `κ` in `e` and whether `κ` occurs
-  in `e` (syntactically, before `whnf`).
--/
-private partial def solve (κ : KVar) (e : Expr) : KM (Expr × Bool) := do
-  if let some (l, r) := e.and? then
-    -- Both sides are solved before the κ-free one is known; a failure in a dropped side is
-    -- ignored, as it was never visited before.
-    let left    ← attempt κ l
-    let right   ← attempt κ r
-
-    let hasLeft   :=
-      match left  with
-        | .ok (_, h) => h
-        | .error _   => l.containsMVar κ.mvarId
-    let hasRight  :=
-      match right with
-        | .ok (_, h)  => h
-        | .error _    => r.containsMVar κ.mvarId
-
-    let pick (result : Except Exception (Expr × Bool)) (dropped : Bool) : KM Expr :=
-      if dropped then return mkConst ``False else match result with
-        | .ok (solution, _) => return solution
-        | .error error => throw error
-    let solLeft ← pick left (hasRight && !hasLeft)
-    let solRight ← pick right (hasLeft && !hasRight)
-    return (mkApp2 (mkConst ``Or) solLeft solRight, hasLeft || hasRight)
-  else if e.isForall then
-    let name := e.bindingName!
-    let dom := e.bindingDomain!
-    let domSort ← (inferType dom >>= whnf : MetaM Expr)
-    if domSort.isProp then
-      return ← withLocalDeclD name dom fun pfvar => do
-        let (inner, h) ← exposed κ (e.bindingBody!.instantiate1 pfvar)
-        return (mkApp2 (mkConst ``And) dom inner, dom.containsMVar κ.mvarId || h)
-    else
-      return ← withLocalDeclD name dom fun fvar => do
-        let raw := e.bindingBody!.instantiate1 fvar
-        let body ← whnf raw
-        let (conjunct, h) ← do
-          if body.isForall then
-            let p := body.bindingDomain!
-            let pSort ← (inferType p >>= whnf : MetaM Expr)
-            if pSort.isProp then
-              withLocalDeclD body.bindingName! p fun pfvar => do
-                let (inner, h) ← solve κ (body.bindingBody!.instantiate1 pfvar)
-                pure (mkApp2 (mkConst ``And) p inner, p.containsMVar κ.mvarId || h)
-            else
-              solve κ body
-          else
-            solve κ body
-        let h := if body == raw then h else raw.containsMVar κ.mvarId
-        let lam := Expr.lam name dom (conjunct.abstract #[fvar]) .default
-        return (mkApp2 (mkConst ``Exists [← getLevel dom]) dom lam, dom.containsMVar κ.mvarId || h)
-  else if e.getAppFn.isMVar && e.getAppFn.mvarId! == κ.mvarId then
-    let args := e.getAppArgs.toList
-    -- `Eq`'s level is `ty`'s; a dependent `ty` (loose bvars) is measured through `ai` instead.
-    let eqs ← (κ.params.zip (args.zip κ.paramTypes)).mapM fun (pi, (ai, ty)) => do
-      let lvl ← getLevel (← if ty.hasLooseBVars then inferType ai else pure ty)
-      return mkApp3 (mkConst ``Eq [lvl]) ty (.fvar (FVarId.mk pi)) ai
-    let solution := match eqs with
-      | []      => mkConst ``True
-      | [eq]    => eq
-      | eq :: rest => rest.foldl (mkApp2 (mkConst ``And)) eq
-    return (solution, true)
-  else
-    return (mkConst ``False, e.containsMVar κ.mvarId)
 
 /-- Solve the body after `whnf`; occurrence is that of the body before `whnf`. -/
 private partial def exposed (κ : KVar) (raw : Expr) : KM (Expr × Bool) := do
@@ -97,12 +62,58 @@ private partial def exposed (κ : KVar) (raw : Expr) : KM (Expr × Bool) := do
   let (solution, h) ← solve κ body
   return (solution, if body == raw then h else raw.containsMVar κ.mvarId)
 
+/-- `solve κ e`, returning a failure as `.error` instead of throwing.
+  Interrupts and runtime errors are rethrown. -/
 private partial def attempt (κ : KVar) (e : Expr) : KM (Except Exception (Expr × Bool)) := do
   try
     return .ok (← solve κ e)
   catch error =>
     if error.isInterrupt || error.isRuntime then throw error
     return .error error
+
+/-- `a ∧ b` ↦ `sol a ∨ sol b`. A κ-free side becomes `False` when the other side has κ. -/
+private partial def solveAnd (κ : KVar) (l r : Expr) : KM (Expr × Bool) := do
+
+  let (left, right)       := (← attempt κ l, ← attempt κ r)
+  let (hasLeft, hasRight) := (occursIn κ l left, occursIn κ r right)
+
+  let solLeft   ← pick left  (hasRight && !hasLeft)
+  let solRight  ← pick right (hasLeft && !hasRight)
+
+  return (mkOr solLeft solRight, hasLeft || hasRight)
+
+/-- `p → b` ↦ `p ∧ sol b`, solving `b` with `sol`. -/
+private partial def solveGuard (κ : KVar) (e : Expr) (sol : Expr → KM (Expr × Bool)) :
+    KM (Expr × Bool) := do
+  let p := e.bindingDomain!
+  withLocalDeclD e.bindingName! p fun h => do
+    let (inner, has) ← sol (e.bindingBody!.instantiate1 h)
+    return (mkAnd p inner, p.containsMVar κ.mvarId || has)
+
+/-- `∀ x, b` ↦ `∃ x, sol b`. A guard right under `x` keeps its body as is (no `whnf`). -/
+private partial def solveForall (κ : KVar) (e : Expr) : KM (Expr × Bool) := do
+  let dom := e.bindingDomain!
+  withLocalDeclD e.bindingName! dom fun x => do
+    let raw := e.bindingBody!.instantiate1 x
+    let body ← whnf raw
+    let (inner, has) ← if (← isGuard body) then solveGuard κ body (solve κ) else solve κ body
+    let has := if body == raw then has else raw.containsMVar κ.mvarId
+    return (← mkExistsOver e.bindingName! dom x inner, dom.containsMVar κ.mvarId || has)
+
+/--
+  The solution of `κ` in `e` and whether `κ` occurs
+  in `e` (syntactically, before `whnf`).
+-/
+private partial def solve (κ : KVar) (e : Expr) : KM (Expr × Bool) := do
+  -- Case: c₁ ∧ c₂
+  if let some (l, r) := e.and? then solveAnd κ l r
+  -- Case: p → q
+  else if (← isGuard e) then solveGuard κ e (exposed κ)
+  -- Case: ∀ x, b
+  else if e.isForall then solveForall κ e
+  -- Case: κ a₁ … aₙ
+  else if e.getAppFn == .mvar κ.mvarId then return (← kappaEqs κ e.getAppArgs, true)
+  else return (mkConst ``False, e.containsMVar κ.mvarId)
 
 end
 

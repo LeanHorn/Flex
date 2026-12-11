@@ -206,25 +206,6 @@ private partial def joinClauses (isK : FVarId → Bool) (e pk pf : Expr) : MetaM
       mkLambdaFVars #[x] (← joinClauses isK body pk pf)
   return pk
 
-/-- Open the `∃`-prefix of `e` as local κs. -/
-private partial def peelExists (e : Expr) (κs : Array Expr)
-    (k : Array Expr → Expr → MetaM α) : MetaM α := do
-  let e ← whnf e
-  if e.isAppOfArity ``Exists 2 then
-    if let .lam name α body _ := e.appArg! then
-      return ← withLocalDeclD name α fun κ => peelExists (body.instantiate1 κ) (κs.push κ) k
-  k κs e
-
-/-- A proof of the `∃`-chain `type` with witnesses `κs` and body proof `p`. -/
-private def introExists (type : Expr) (κs : List Expr) (p : Expr) : MetaM Expr := do
-  match κs with
-  | [] => return p
-  | κ :: rest =>
-    let type ← whnf type
-    let pred := type.appArg!
-    mkAppOptM ``Exists.intro
-      #[type.appFn!.appArg!, pred, κ, ← introExists (pred.beta #[κ]) rest p]
-
 /-- Eliminate the first `n` `∃`s of `p : type` into `motive`. -/
 private partial def elimExists (n : Nat) (p type motive : Expr) (κs : Array Expr)
     (k : Array Expr → Expr → MetaM Expr) : MetaM Expr := do
@@ -243,13 +224,12 @@ private def separateFree (goal : MVarId) : MetaM (Option (MVarId × MVarId)) :=
   goal.withContext do
     let type ← instantiateMVars (← goal.getType)
     -- Everything returned from the scope is closed over the κs.
-    let split? ← peelExists type #[] fun κs body => do
+    let split? ← withPeeledExists type #[] fun binders body => do
+      let κs := binders.map (·.2.2)
       let isK := fun id => κs.any (·.fvarId! == id)
       let (k, f) ← splitClauses isK body
       if isTrueProp k || isTrueProp f then return none
-      let mut kType := k
-      for κ in κs.reverse do
-        kType ← mkAppM ``Exists #[← mkLambdaFVars #[κ] kType]
+      let kType ← mkExistsChain binders k
       let build ← withLocalDeclD `hk k fun hk => withLocalDeclD `hf f fun hf => do
         let proof ← introExists type κs.toList (← joinClauses isK body hk hf)
         mkLambdaFVars (κs ++ #[hk, hf]) proof

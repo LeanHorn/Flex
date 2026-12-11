@@ -47,28 +47,13 @@ partial def destructAndBuild
     let kLamMap : Std.HashMap MVarId Expr :=
       kLams.foldl (fun m (κ, lam) => m.insert κ.mvarId lam)
         (∅ : Std.HashMap MVarId Expr)
-    let cutFvMap : Std.HashMap MVarId Expr :=
-      cutAcc.foldl (fun m (κ, fv) => m.insert κ.mvarId fv)
-        (∅ : Std.HashMap MVarId Expr)
-    let rec buildIntros (curType : Expr) (idx : Nat) : TermElabM Expr := do
-      let curType ← whnf curType
-      if curType.isAppOfArity ``Exists 2 then
-        let α := curType.appFn!.appArg!
-        let pred := curType.appArg!
-        let κmvar := kvars[idx]!.mvarId
-        let witness ← match kLamMap.get? κmvar with
-          | some lam => pure lam
-          | none =>
-            match cutFvMap.get? κmvar with
-            | some fv => pure fv
-            | none => throwError "zap: no witness for κ idx={idx}"
-        let restType := pred.beta #[witness]
-        let restProof ← buildIntros restType (idx + 1)
-        mkAppOptM ``Exists.intro
-          #[some α, some pred, some witness, some restProof]
-      else
-        return bodyProof
-    buildIntros originalType 0
+    -- Witness per κ: its solution if eliminated, its fvar if cut.
+    let witnesses ← kvars.toList.mapM fun κ => do
+      let cutFv? := (cutAcc.find? (·.1.mvarId == κ.mvarId)).map (·.2)
+      match kLamMap.get? κ.mvarId <|> cutFv? with
+      | some w => pure w
+      | none => throwError "zap: no witness for κ {κ.name}"
+    introExists originalType witnesses bodyProof
   | κ :: rest => do
     let curWitTyW ← whnf curWitTy
     let α    := curWitTyW.appFn!.appArg!

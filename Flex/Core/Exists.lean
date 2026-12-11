@@ -5,22 +5,26 @@ open Lean Meta Elab Tactic
 /-! # ∃-prefix helpers
 Open a goal's head `∃`-chain as fvars, rebuild one, and read a κ's argument types. -/
 
-/-- Peel ∃-binders, opening each with a fresh fvar. CPS so fvars stay
-    in scope while `k` runs. Returns `(name, type, fvar)` per binder. -/
-partial def withPeeledExists (e : Expr)
-    (acc : Array (Name × Expr × Expr))
-    (k : Array (Name × Expr × Expr) → Expr → TacticM Unit) :
-    TacticM Unit := do
+/-- `MetaM` core of `withPeeledExists`. -/
+private partial def withPeeledExistsImp (e : Expr) (acc : Array (Name × Expr × Expr))
+    (k : Array (Name × Expr × Expr) → Expr → MetaM α) : MetaM α := do
   let e ← whnf e
   if e.isAppOfArity ``Exists 2 then
     let α    := e.getArg! 0
     let pred := e.getArg! 1
     if pred.isLambda then
-      withLocalDeclD pred.bindingName! α fun fvar =>
-        withPeeledExists (pred.bindingBody!.instantiate1 fvar)
+      return ← withLocalDeclD pred.bindingName! α fun fvar =>
+        withPeeledExistsImp (pred.bindingBody!.instantiate1 fvar)
           (acc.push (pred.bindingName!, α, fvar)) k
-    else k acc e
-  else k acc e
+  k acc e
+
+/-- Peel ∃-binders, opening each with a fresh fvar. CPS so fvars stay
+    in scope while `k` runs. Returns `(name, type, fvar)` per binder.
+    Works in any monad above `MetaM` (`MetaM`, `KM`, `TacticM`, …). -/
+def withPeeledExists [MonadControlT MetaM m] [Monad m] (e : Expr)
+    (acc : Array (Name × Expr × Expr))
+    (k : Array (Name × Expr × Expr) → Expr → m α) : m α :=
+  map2MetaM (fun k => withPeeledExistsImp e acc k) k
 
 /-- Build `∃ x₀ : T₀, ∃ x₁ : T₁, …, body` by abstracting `fvar` out of
     `body` for each binder, innermost first. -/
@@ -42,3 +46,13 @@ partial def collectArrowTypes (ty : Expr) : MetaM (List Expr) := do
     let rest ← collectArrowTypes ty.bindingBody!
     return dom :: rest
   else return []
+
+/-- A proof of the `∃`-chain `type` with witnesses `κs` and body proof `p`. -/
+def introExists (type : Expr) (κs : List Expr) (p : Expr) : MetaM Expr := do
+  match κs with
+  | [] => return p
+  | κ :: rest =>
+    let type ← whnf type
+    let pred := type.appArg!
+    mkAppOptM ``Exists.intro
+      #[type.appFn!.appArg!, pred, κ, ← introExists (pred.beta #[κ]) rest p]

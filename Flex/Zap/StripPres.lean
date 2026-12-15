@@ -14,6 +14,10 @@ structure ScopedSolPres where
   nOr      : Nat    -- one-sided `∧` routings above the LCA (→ orPath bits)
   deriving Inhabited
 
+/-- The recorded scope-exprs with the κ-parameter slots they stand for. -/
+private def foldedSlots (κ : KVar) (acc : List (Expr × Name)) : Array (Expr × Nat) :=
+  acc.toArray.filterMap fun (pe, z) => (κ.params.idxOf? z).map (pe, ·)
+
 /-- `exprSolScopedPres κ e` — the structure-preserving scoped solution of `κ`.
     Descends the κ-free prefix through `∀`-binders **and**
     one-sided `∧` routings, param-matching value binders and counting the
@@ -55,6 +59,11 @@ where
             -- (`Sort ≥ 1`) remain blocked.
             let foldAt := if dom.isSort && dom != (.sort .zero) then none
                           else findOuterBinderToParam κ fvar.fvarId! body
+            -- A dependent κ folds a binder only at a slot of its type (`KVar.canFold`).
+            let foldAt ← match foldAt with
+              | some i => do
+                if ← κ.canFold (foldedSlots κ acc) i dom then pure (some i) else pure none
+              | none => pure none
             match foldAt with
             | some i =>
               goStrip κ body (acc ++ [(fvar, κ.params[i]!)]) (nB + 1) nG nOr
@@ -68,7 +77,9 @@ where
               let bodyNoProj := projFolds.foldl
                 (fun b (pe, _) => b.replace (fun s => if s == pe then some (mkConst ``True) else none))
                 body
-              if !projFolds.isEmpty && !bodyNoProj.containsFVar fvar.fvarId! then
+              let projFit ← projFolds.allM fun (pe, i) => do
+                κ.canFold (foldedSlots κ acc) i (← inferType pe)
+              if !projFolds.isEmpty && !bodyNoProj.containsFVar fvar.fvarId! && projFit then
                 let acc' := acc ++ projFolds.map (fun (pe, i) => (pe, κ.params[i]!))
                 goStrip κ body acc' (nB + 1) nG nOr
               else
@@ -81,7 +92,7 @@ where
 
   finalize (κ : KVar) (cPrime : Expr) (acc : List (Expr × Name))
       (nB nG nOr : Nat) : KM ScopedSolPres := do
-    let sol0 ← exprSol1Pres κ cPrime
+    let sol0 ← exprSol1Pres κ cPrime (foldedSlots κ acc)
     -- Substitute each recorded scope-expr → synthetic κ-param fvar. Entries are
     -- bare fvars (`fvar`) or struct projections (`Foo.field x`); one simultaneous
     -- `Expr.replace` pass matches whichever occurs (cf. Strip.lean).

@@ -89,8 +89,8 @@ partial def nav
     | [] =>
       -- guards exhausted: this And is the eq-conjunction leaf
       buildEqProof lamBody residualOut
-  -- Single Eq leaf (κ-arity = 1)
-  else if lamBody.isAppOfArity ``Eq 3 then
+  -- Single Eq (or HEq) leaf (κ-arity = 1)
+  else if lamBody.isAppOfArity ``Eq 3 || lamBody.isAppOfArity ``HEq 4 then
     buildEqProof lamBody residualOut
   -- True leaf (κ-arity = 0)
   else if lamBody.isConstOf ``True then

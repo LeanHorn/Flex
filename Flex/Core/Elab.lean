@@ -66,11 +66,11 @@ where
 
         -- Collect the parameter types of `κ`,
         -- i.e. for `∃ κ : Int → Int → Prop, ...` we get `pTypes = [Int, Int]`.
-        let (_, pTypes) ← collectArrowTypes tyBind
-        -- Canonical parameter names `z0, ..., z(n-1)` with `n = |pTypes|`, so every
-        -- κ-solution is written over `κ(z0, ..., z(n-1))` regardless of how a clause
-        -- names its arguments (`exprSol1Pres` emits them, `solToWitnessExpr` binds them).
-        let canonParams := (List.range pTypes.length).map fun i => Name.mkStr1 s!"z{i}"
+        -- Canonical parameter names `z0, ..., z(n-1)`, so every κ-solution is written
+        -- over `κ(z0, ..., z(n-1))` regardless of how a clause names its arguments
+        -- (`exprSol1` emits them, `solToWitnessExpr` binds them).
+        let pTypes ← kappaParamTypes tyBind
+        let canonParams := kappaParamNames pTypes.length
         -- Create the `κ`-variable
         let kvar : KVar := {
           name
@@ -99,25 +99,15 @@ where
     else
       return (kvars, kvarsRev.reverse, goal)
 
-  /-- Argument types of an arrow type, e.g. `Int → Int → Prop ↦ (2, [Int, Int])`.
-      Each `A → B` is a `forallE` with domain `A`; take `A`, recurse into `B`,
-      stop at the first non-arrow (the codomain, dropped). `whnf` first so
-      aliases unfold. The `Nat` is just the list length. -/
-  collectArrowTypes (ty : Expr) : MetaM (Nat × List Expr) := do
-    let ty ← whnf ty
-    if ty.isForall then
-      let domTy := ty.bindingDomain!
-      let (n, rest) ← collectArrowTypes ty.bindingBody!
-      return (1 + n, domTy :: rest)
-    else return (0, [])
-
 /-- Build the witness `fun (z0 : T0) … (zₙ : Tₙ) => sol` that gets assigned to `?κ`.
     Inside `sol`, each parameter `zᵢ` is a placeholder fvar named `zᵢ`;
     `abstract` turns those placeholders into the lambda's bound variables. -/
 def solToWitnessExpr (sol : Expr) (params : List Name) (paramTypes : List Expr) : MetaM Expr := do
-  let body :=
-    (← instantiateMVars sol).abstract (params.toArray.map fun z => mkFVar ⟨z⟩)
-  return (params.zip paramTypes).foldr (fun (z, ty) b => .lam z ty b .default) body
+  let zs := params.toArray.map fun z => mkFVar ⟨z⟩
+  let body := (← instantiateMVars sol).abstract zs
+  -- The type of `zᵢ` may mention `z0 … zᵢ₋₁` (see `kappaParamTypes`).
+  let types := paramTypes.toArray.mapIdx fun i ty => ty.abstract (zs.extract 0 i)
+  return (params.zip types.toList).foldr (fun (z, ty) b => .lam z ty b .default) body
 
 /-- Assign κ's mvar the witness `fun z₀ ⋯ zₙ₋₁ => sol` -/
 def KVar.assignSol (κ : KVar) (sol : Expr) : MetaM Unit := do

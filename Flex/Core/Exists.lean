@@ -1,4 +1,5 @@
 import Lean
+import Flex.Core.KVar
 
 open Lean Meta Elab Tactic
 
@@ -37,15 +38,9 @@ def mkExistsChain (binders : Array (Name × Expr × Expr))
     result ← mkAppM ``Exists #[pred]
   return result
 
-/-- Nav a curried function type `T₁ → T₂ → … → Tₙ → Sort` and return
-    the parameter types `[T₁, …, Tₙ]`. -/
-partial def collectArrowTypes (ty : Expr) : MetaM (List Expr) := do
-  let ty ← whnf ty
-  if ty.isForall then
-    let dom := ty.bindingDomain!
-    let rest ← collectArrowTypes ty.bindingBody!
-    return dom :: rest
-  else return []
+/-- The parameter types `[T₁, …, Tₙ]` of a curried κ type `T₁ → T₂ → … → Tₙ → Sort`,
+    dependent sorts stated over the canonical placeholders (`kappaParamTypes`). -/
+def collectArrowTypes (ty : Expr) : MetaM (List Expr) := kappaParamTypes ty
 
 /-- A proof of the `∃`-chain `type` with witnesses `κs` and body proof `p`. -/
 def introExists (type : Expr) (κs : List Expr) (p : Expr) : MetaM Expr := do

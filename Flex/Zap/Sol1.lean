@@ -1,5 +1,6 @@
 import Lean
 import Flex.Core
+import Flex.Zap.Strip
 
 open Lean Meta Elab Tactic
 
@@ -20,7 +21,13 @@ but the `∨` stays, so the solution's `∨`s line up with the goal's `∧`s
 structure necessary to construct elimination proofs.
 
 Each node is visited once: `solve` also returns whether κ occurs,
-so `∧` does not re-scan its children. -/
+so `∧` does not re-scan its children.
+
+For a κ with dependent argument sorts (`KVar.isDependent`), a `∀ x` binder that fills
+slot `i` of every κ-application below it stands for `zᵢ` (one-point rule): `folded` records
+it, and its occurrences in the solution become `zᵢ`, so the equations of later slots, whose
+types are stated over `zᵢ`, are well-typed. A slot whose dependency is not folded gets a
+`HEq` (`KVar.argEq`). -/
 
 /-- Takes the attempt result, and returns a bool representing presence of `κ` in `e`.
   If attempt led to failure, then run `e.containsMVar κ.mvarId` instead. -/
@@ -44,37 +51,42 @@ private def isGuard (e : Expr) : MetaM Bool := do
 private def mkExistsOver (name : Name) (dom x b : Expr) : MetaM Expr := do
   return mkApp2 (mkConst ``Exists [← getLevel dom]) dom (.lam name dom (b.abstract #[x]) .default)
 
-/-- `κ a₁ … aₙ` ↦ `z₁ = a₁ ∧ … ∧ zₙ = aₙ` (`True` when `n = 0`). -/
-private def kappaEqs (κ : KVar) (args : Array Expr) : MetaM Expr := do
-  -- `Eq`'s level is `ty`'s; a dependent `ty` (loose bvars) is measured through `ai` instead.
-  let eqs ← (κ.params.zip (args.toList.zip κ.paramTypes)).mapM fun (pi, (ai, ty)) => do
-    let lvl ← getLevel (← if ty.hasLooseBVars then inferType ai else pure ty)
-    return mkApp3 (mkConst ``Eq [lvl]) ty (.fvar (FVarId.mk pi)) ai
+/-- `κ a₁ … aₙ` ↦ `z₁ = a₁ ∧ … ∧ zₙ = aₙ` (`True` when `n = 0`); see `KVar.argEq`. -/
+private def kappaEqs (κ : KVar) (folded : Array (Expr × Nat)) (args : Array Expr) :
+    MetaM Expr := do
+  let eqs ← (List.range (min args.size κ.params.length)).mapM (κ.argEq folded args ·)
   return match eqs with
     | []         => mkConst ``True
     | eq :: rest => rest.foldl mkAnd eq
 
+/-- The slot that the binder `x : dom` stands for, if any (see the module documentation). -/
+private def foldSlot (κ : KVar) (folded : Array (Expr × Nat)) (x dom body : Expr) :
+    MetaM (Option Nat) := do
+  unless κ.isDependent do return none
+  let some i := findOuterBinderToParam κ x.fvarId! body | return none
+  return if ← κ.canFold folded i dom then some i else none
+
 mutual
 
 /-- Solve the body after `whnf`; occurrence is that of the body before `whnf`. -/
-private partial def exposed (κ : KVar) (raw : Expr) : KM (Expr × Bool) := do
+private partial def exposed (κ : KVar) (folded : Array (Expr × Nat)) (raw : Expr) : KM (Expr × Bool) := do
   let body ← whnf raw
-  let (solution, h) ← solve κ body
+  let (solution, h) ← solve κ folded body
   return (solution, if body == raw then h else raw.containsMVar κ.mvarId)
 
 /-- `solve κ e`, returning a failure as `.error` instead of throwing.
   Interrupts and runtime errors are rethrown. -/
-private partial def attempt (κ : KVar) (e : Expr) : KM (Except Exception (Expr × Bool)) := do
+private partial def attempt (κ : KVar) (folded : Array (Expr × Nat)) (e : Expr) : KM (Except Exception (Expr × Bool)) := do
   try
-    return .ok (← solve κ e)
+    return .ok (← solve κ folded e)
   catch error =>
     if error.isInterrupt || error.isRuntime then throw error
     return .error error
 
 /-- `a ∧ b` ↦ `sol a ∨ sol b`. A κ-free side becomes `False` when the other side has κ. -/
-private partial def solveAnd (κ : KVar) (l r : Expr) : KM (Expr × Bool) := do
+private partial def solveAnd (κ : KVar) (folded : Array (Expr × Nat)) (l r : Expr) : KM (Expr × Bool) := do
 
-  let (left, right)       := (← attempt κ l, ← attempt κ r)
+  let (left, right)       := (← attempt κ folded l, ← attempt κ folded r)
   let (hasLeft, hasRight) := (occursIn κ l left, occursIn κ r right)
 
   let solLeft   ← pick left  (hasRight && !hasLeft)
@@ -91,34 +103,38 @@ private partial def solveGuard (κ : KVar) (e : Expr) (sol : Expr → KM (Expr �
     return (mkAnd p inner, p.containsMVar κ.mvarId || has)
 
 /-- `∀ x, b` ↦ `∃ x, sol b`. A guard right under `x` keeps its body as is (no `whnf`). -/
-private partial def solveForall (κ : KVar) (e : Expr) : KM (Expr × Bool) := do
+private partial def solveForall (κ : KVar) (folded : Array (Expr × Nat)) (e : Expr) : KM (Expr × Bool) := do
   let dom := e.bindingDomain!
   withLocalDeclD e.bindingName! dom fun x => do
     let raw := e.bindingBody!.instantiate1 x
+    let slot ← foldSlot κ folded x dom raw
+    let folded := match slot with | some i => folded.push (x, i) | none => folded
     let body ← whnf raw
-    let (inner, has) ← if (← isGuard body) then solveGuard κ body (solve κ) else solve κ body
+    let (inner, has) ← if (← isGuard body) then solveGuard κ body (solve κ folded)
+      else solve κ folded body
     let has := if body == raw then has else raw.containsMVar κ.mvarId
+    -- A folded binder's `∃` stays, unused, so `nav` still meets one `∃` per binder.
+    let inner := match slot with | some i => inner.replaceFVar x (κ.param i) | none => inner
     return (← mkExistsOver e.bindingName! dom x inner, dom.containsMVar κ.mvarId || has)
 
 /--
   The solution of `κ` in `e` and whether `κ` occurs
   in `e` (syntactically, before `whnf`).
 -/
-private partial def solve (κ : KVar) (e : Expr) : KM (Expr × Bool) := do
+private partial def solve (κ : KVar) (folded : Array (Expr × Nat)) (e : Expr) : KM (Expr × Bool) := do
   -- Case: c₁ ∧ c₂
-  if let some (l, r) := e.and? then solveAnd κ l r
+  if let some (l, r) := e.and? then solveAnd κ folded l r
   -- Case: p → q
-  else if (← isGuard e) then solveGuard κ e (exposed κ)
+  else if (← isGuard e) then solveGuard κ e (exposed κ folded)
   -- Case: ∀ x, b
-  else if e.isForall then solveForall κ e
+  else if e.isForall then solveForall κ folded e
   -- Case: κ a₁ … aₙ
-  else if e.getAppFn == .mvar κ.mvarId then return (← kappaEqs κ e.getAppArgs, true)
+  else if e.getAppFn == .mvar κ.mvarId then return (← kappaEqs κ folded e.getAppArgs, true)
   else return (mkConst ``False, e.containsMVar κ.mvarId)
 
 end
 
-/--
-  Structure-preserving solution of `κ` in `e`
--/
-def exprSol1Pres (κ : KVar) (e : Expr) : KM Expr :=
-  Prod.fst <$> solve κ e
+/-- Structure-preserving solution of `κ` in `e`. `folded` lists the expressions that the
+caller replaces by κ's parameters afterwards. -/
+def exprSol1Pres (κ : KVar) (e : Expr) (folded : Array (Expr × Nat) := #[]) : KM Expr :=
+  Prod.fst <$> solve κ folded e

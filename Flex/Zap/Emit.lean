@@ -57,6 +57,17 @@ partial def buildEqProof
         let m ← mkFreshExprMVar (some e) (kind := .syntheticOpaque)
         residualOut.modify (·.push m.mvarId!)
         return m
+
+    -- `zᵢ ≍ aᵢ` from a dependent κ-sort (`KVar.argEq`).
+    else if e.isAppOfArity ``HEq 4 then
+      let lhs := e.appFn!.appFn!.appArg!
+      let rhs := e.appArg!
+      let isRfl ← try withNewMCtxDepth (isDefEq lhs rhs) catch _ => pure false
+      if isRfl then mkAppM ``HEq.refl #[lhs]
+      else
+        let m ← mkFreshExprMVar (some e) (kind := .syntheticOpaque)
+        residualOut.modify (·.push m.mvarId!)
+        return m
     else
       let m ← mkFreshExprMVar (some e) (kind := .syntheticOpaque)
       residualOut.modify (·.push m.mvarId!)

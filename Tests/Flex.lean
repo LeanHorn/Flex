@@ -428,3 +428,33 @@ example : ∀ (α : Type u), ∃ κ1 : List α → α → Prop,
   intro α; flex
 
 end UniverseTests
+
+/-! Predicates whose argument sorts are dependent. A parameter type is stored over the
+placeholders of the earlier parameters (`Fin z0.size`), and a clause binder that fills a slot
+stands for that slot's parameter, so solutions are well-typed; `backends := []` pins Zap. -/
+namespace DependentSortTests
+
+example : ∃ κ : (a : Array Int) → Fin a.size → Prop,
+    (∀ (a : Array Int) (i : Fin a.size), κ a i) ∧
+    ∀ (a : Array Int) (i : Fin a.size), κ a i → i.val < a.size := by
+  flex (backends := [])
+
+-- A width in the sort of a later argument.
+example : ∃ κ : (sew : Int) → Array (BitVec sew.toNat) → Prop,
+    (∀ (sew : Int) (v : Array (BitVec sew.toNat)), v.size = 4 → κ sew v) ∧
+    ∀ (sew : Int) (v : Array (BitVec sew.toNat)), κ sew v → 3 < v.size := by
+  flex (backends := [])
+
+-- A head argument that is not a variable: the later slot's equation is a `HEq`.
+example : ∃ κ : (a : Array Int) → Fin a.size → Prop,
+    (∀ (b : Array Int) (i : Fin (b.push 1).size), κ (b.push 1) i) ∧
+    ∀ (a : Array Int) (i : Fin a.size), κ a i → 0 < a.size := by
+  flex (backends := [])
+
+-- A binder in different slots across branches.
+example : ∃ κ : (n : Nat) → Fin (n + 1) → Prop,
+    (∀ n : Nat, κ n 0 ∧ κ (n + 1) 0) ∧
+    ∀ (n : Nat) (i : Fin (n + 1)), κ n i → i.val ≤ n := by
+  flex (backends := [])
+
+end DependentSortTests

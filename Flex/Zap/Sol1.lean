@@ -94,13 +94,17 @@ private partial def solveAnd (κ : KVar) (folded : Array (Expr × Nat)) (l r : E
 
   return (mkOr solLeft solRight, hasLeft || hasRight)
 
-/-- `p → b` ↦ `p ∧ sol b`, solving `b` with `sol`. -/
+/-- `p → b` ↦ `p ∧ sol b`, solving `b` with `sol`; `∃ h : p, sol b` when `sol b` uses the
+proof `h` (a κ-argument `⟨n, h⟩`), which `p ∧ …` would leave free. -/
 private partial def solveGuard (κ : KVar) (e : Expr) (sol : Expr → KM (Expr × Bool)) :
     KM (Expr × Bool) := do
   let p := e.bindingDomain!
   withLocalDeclD e.bindingName! p fun h => do
     let (inner, has) ← sol (e.bindingBody!.instantiate1 h)
-    return (mkAnd p inner, p.containsMVar κ.mvarId || has)
+    let sol := if inner.containsFVar h.fvarId! then
+        mkApp2 (mkConst ``Exists [Level.zero]) p (.lam e.bindingName! p (inner.abstract #[h]) .default)
+      else mkAnd p inner
+    return (sol, p.containsMVar κ.mvarId || has)
 
 /-- `∀ x, b` ↦ `∃ x, sol b`. A guard right under `x` keeps its body as is (no `whnf`). -/
 private partial def solveForall (κ : KVar) (folded : Array (Expr × Nat)) (e : Expr) : KM (Expr × Bool) := do

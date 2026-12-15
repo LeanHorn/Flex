@@ -48,7 +48,11 @@ where
         withLocalDeclD e.bindingName! dom fun fvar => do
           let body := e.bindingBody!.instantiate1 fvar
           if domSort.isProp then
-            goStrip κ body acc nB (nG + 1) nOr
+            let r ← goStrip κ body acc nB (nG + 1) nOr
+            -- A guard whose proof the solution uses stays below the LCA, where sol1 binds
+            -- the proof (`solveGuard`); dropped, it would leave the proof free.
+            if r.sol.containsFVar fvar.fvarId! then finalize κ e acc nB nG nOr
+            else return r
           else
             -- 2a: a Prop κ-arg (`dom = Sort 0`) at a *universal* slot folds — its
             -- slot equality carries the constraint (e.g. `z2 = True`), giving the

@@ -63,6 +63,20 @@ partial def nav
     | true :: restPath =>
       let inner ← nav r binders guards restPath residualOut
       return mkOrInr l r inner
+  -- Exists over a proposition — a guard whose proof the solution uses (`mkGuardSol`):
+  -- consume one guard, its proof is the witness
+  else if lamBody.isAppOfArity ``Exists 2 && (← isProp lamBody.appFn!.appArg!) then
+    let α := lamBody.appFn!.appArg!
+    let pred := lamBody.appArg!
+    match guards with
+    | [] =>
+      throwError "nav: no guards left at proof-Exists-node:{indentExpr lamBody}"
+    | (_, type, fvId) :: rest =>
+      unless α == type || (← withNewMCtxDepth (isDefEq α type)) do
+        throwError "zap: solution guard does not match its certificate hypothesis"
+      let witness := mkFVar fvId
+      let inner ← nav (pred.beta #[witness]) binders rest orPath residualOut
+      mkExistsIntro α pred witness inner
   -- Exists — consume one binder
   else if lamBody.isAppOfArity ``Exists 2 then
     let α := lamBody.appFn!.appArg!

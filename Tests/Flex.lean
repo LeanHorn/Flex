@@ -458,3 +458,25 @@ example : ∃ κ : (n : Nat) → Fin (n + 1) → Prop,
   flex (backends := [])
 
 end DependentSortTests
+
+/-! A guard's proof used in a κ-argument (`⟨n, h⟩`): the solution binds it, `∃ h : p, …`, where
+`p ∧ …` would leave it free; prefix stripping keeps such a guard for sol1 to bind. -/
+namespace GuardProofTests
+
+example : ∃ κ : Int → {n : Nat // 0 < n} → Prop,
+    (∀ (n : Nat) (h : 0 < n), κ 0 ⟨n, h⟩) ∧
+    ∀ (a : Int) (s : {n : Nat // 0 < n}), κ a s → a = 0 := by
+  flex (backends := [])
+
+-- In the stripped prefix: `n` folds into `z0`, the guard stays.
+example : ∃ κ : Nat → {m : Nat // 0 < m} → Prop,
+    ∀ (n : Nat) (h : 0 < n), κ n ⟨n, h⟩ := by
+  flex (backends := [])
+
+-- With a dependent sort.
+example : ∃ κ : (a : Array Int) → Fin a.size → Prop,
+    (∀ (a : Array Int) (h : 0 < a.size), κ a ⟨0, h⟩) ∧
+    ∀ (a : Array Int) (i : Fin a.size), κ a i → i.val = 0 := by
+  flex (backends := [])
+
+end GuardProofTests

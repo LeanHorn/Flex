@@ -326,6 +326,11 @@ example : True := by
       throwError "successful phases were not reported correctly"
 
 -- A timeout during discharge must preserve Zap's witness and keep caller siblings.
+-- the timeout is reported by a tagged warning (`Flex.Portfolio.timeoutTag`)
+/--
+warning: flex: time budget exhausted (1 s, `totalTimeout`); 1 goal(s) left
+-/
+#guard_msgs in
 example (p : Prop) (hp : p) : (∃ k : Int → Prop, k 0 ∧ (∀ i, k i → p)) ∧ p := by
   constructor
   · flex (backends := []) (closer := wait_for_flex_timeout)
@@ -337,6 +342,11 @@ example (p : Prop) (hp : p) : (∃ k : Int → Prop, k 0 ∧ (∀ i, k i → p))
   · exact hp
 
 -- Expiring during PA must not discard an acyclic predicate already eliminated.
+-- the timeout is reported by a tagged warning (`Flex.Portfolio.timeoutTag`)
+/--
+warning: flex: time budget exhausted (1 s, `totalTimeout`); 1 goal(s) left
+-/
+#guard_msgs in
 example : ∃ loop seed : Int → Prop,
     seed 0 ∧ (∀ i, seed i → loop i) ∧
     (∀ i, loop i → loop (i + 1)) ∧ (∀ i, loop i → 0 ≤ i) := by
@@ -369,6 +379,11 @@ example : ∃ loop seed : Int → Prop,
   grind
 
 -- A validated Fix candidate also survives a timeout in the remaining proof.
+-- the timeout is reported by a tagged warning (`Flex.Portfolio.timeoutTag`)
+/--
+warning: flex: time budget exhausted (3 s, `totalTimeout`); 2 goal(s) left
+-/
+#guard_msgs in
 example (p : Prop) (hp : p) : ∃ k : Int → Prop,
     k 0 ∧ (∀ i, k i → k (i + 1)) ∧ (∀ i, k i → 0 ≤ i) ∧ p := by
   flex (backends := [fix]) (closer := wait_for_flex_timeout)

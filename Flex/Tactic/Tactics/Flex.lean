@@ -710,6 +710,11 @@ private def runStage (ctx : Context) (name : String) : TacticM Unit := do
     elapsedMs := (← IO.monoMsNow) - start
     budgetMs := allowance, deadlineMs := ctx.deadline }
 
+/-- The tag of the warning `flex` logs when its shared deadline (`totalTimeout`) passes with
+goals left: callers that run `flex` on generated goals tell an exhausted budget from a failure
+by it (`MessageData.hasTag`). -/
+def timeoutTag : Name := `flex.timeout
+
 /-- Preserve the latest committed frontier even when a later traversal reaches a limit. -/
 def flexImpl (setup : Setup) : TacticM Unit := focus do
   let timingEnabled ← isTracingEnabledFor `flex.timing
@@ -770,6 +775,13 @@ def flexImpl (setup : Setup) : TacticM Unit := focus do
     discard <| phase ctx "bundle residual" setup.config.zapHeartbeats do
       setGoals (← Flex.Residual.bundle parent (← getUnsolvedGoals))
   if bundled.isNone then restore (← saved.get)
+  -- A caller can tell an exhausted budget from a failure by the tag (`timeoutTag`).
+  if let some deadline := deadline then
+    let left := (← getUnsolvedGoals).length
+    if left > 0 && (← IO.monoMsNow) ≥ deadline then
+      logWarning <| .tagged timeoutTag
+        m!"flex: time budget exhausted ({setup.config.totalTimeout} s, `totalTimeout`); \
+          {left} goal(s) left"
   for event in ← events.get do
     if event.status != "start" then
       trace[flex.timing] "{event.phase}: {event.status}, {event.elapsedMs} ms"

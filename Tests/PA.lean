@@ -1500,3 +1500,55 @@ run_elab do
   unless expired do throwError "synthesis ran past its deadline"
 
 end PABudgetTests
+
+/-! Loop invariants over a non-ground element sort. The invariant `b.size = input.size` is
+scraped with parameter types that mention a fixed local (`α`, `sew`) or, when `sew` is a κ
+argument, an earlier parameter (`fun (q0 : Int) (q1 q2 : Array (BitVec q0.toNat)) => …`),
+which is instantiated at slots whose types fit after substituting the earlier ones. -/
+namespace PADependentSortTests
+
+example : ∀ α : Type, ∃ κ : Array α → Array α → Prop,
+    (∀ input : Array α, κ input input) ∧
+    (∀ (input b : Array α) (i : Nat) (b' : Array α),
+        κ input b → i < input.size → b'.size = b.size → κ input b') ∧
+    (∀ (input b : Array α) (i : Nat), κ input b → i < input.size → i < b.size) := by
+  intro α; fix
+
+example : ∀ sew : Int, ∃ κ : Array (BitVec sew.toNat) → Array (BitVec sew.toNat) → Prop,
+    (∀ input : Array (BitVec sew.toNat), κ input input) ∧
+    (∀ (input b : Array (BitVec sew.toNat)) (i : Nat) (b' : Array (BitVec sew.toNat)),
+        κ input b → i < input.size → b'.size = b.size → κ input b') ∧
+    (∀ (input b : Array (BitVec sew.toNat)) (i : Nat),
+        κ input b → i < input.size → i < b.size) := by
+  intro sew; fix
+
+example : ∃ κ : (sew : Int) → Array (BitVec sew.toNat) → Array (BitVec sew.toNat) → Prop,
+    (∀ (sew : Int) (input : Array (BitVec sew.toNat)), κ sew input input) ∧
+    (∀ (sew : Int) (input b : Array (BitVec sew.toNat)) (i : Nat) (b' : Array (BitVec sew.toNat)),
+        κ sew input b → i < input.size → b'.size = b.size → κ sew input b') ∧
+    (∀ (sew : Int) (input b : Array (BitVec sew.toNat)) (i : Nat),
+        κ sew input b → i < input.size → i < b.size) := by
+  fix
+
+open Lean Meta Elab Term
+
+private def elaborate (term : TSyntax `term) : TermElabM Expr := do
+  let e ← elabTerm term none
+  synthesizeSyntheticMVarsNoPostponing
+  instantiateMVars e
+
+-- A dependent template meets slots in order: `q0` at the width, `q1 q2` at the arrays over it.
+run_elab do
+  let q ← elaborate (← `(fun (q0 : Int) (q1 q2 : Array (BitVec q0.toNat)) => q2.size = q1.size))
+  let context ← elaborate (← `(fun (w v : Int) (a b : Array (BitVec w.toNat))
+    (c : Array (BitVec v.toNat)) => True))
+  lambdaTelescope context fun xs _ => do
+    let vals := #[xs[0]!, xs[2]!, xs[3]!, xs[1]!, xs[4]!]
+    let slots ← vals.toList.mapM (inferType ·)
+    let found ← instantiateQualifier q slots (slotVals := vals)
+    unless found.map (·.2) == #[[0, 1, 2], [0, 2, 1]] do
+      throwError "unexpected instances {found.map (·.2)}"
+    unless (← instantiateQualifier q slots).isEmpty do
+      throwError "a dependent qualifier needs slot values"
+
+end PADependentSortTests

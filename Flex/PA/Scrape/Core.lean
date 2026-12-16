@@ -127,17 +127,42 @@ def addPredicate (cfg : PAScrapeConfig) (origin : String) (source : Source)
   if p.isConstOf ``True || p.isConstOf ``False ||
       (p.isForall && source != .observation) then return
   let fixed := (← get).fixed
-  let ids := (collectFVars {} p).fvarIds.filter (!fixed.contains ·)
-  if ids.isEmpty then return
-  if ids.size > cfg.maxParams then reject; return
-  let mut types := #[]
-  for id in ids do
+  let occurring := (collectFVars {} p).fvarIds.filter (!fixed.contains ·)
+  if occurring.isEmpty then return
+  -- A parameter's type may mention fixed locals (a type variable `α`, a width of the whole
+  -- goal) and other clause-locals, which become parameters too, ahead of the ones whose types
+  -- mention them: `b.size = a.size` over `a b : Array (BitVec w.toNat)` gives
+  -- `fun (q0 : Int) (q1 q2 : Array (BitVec q0.toNat)) => q2.size = q1.size`.
+  let mut ids := occurring
+  let mut deps : Std.HashMap FVarId (Array FVarId) := {}
+  let mut todo := ids
+  while !todo.isEmpty do
+    let id := todo.back!
+    todo := todo.pop
     let ty ← instantiateMVars (← inferType (mkFVar id))
-    if ty.hasFVar || !isResolved ty then reject; return
+    let ds := (collectFVars {} ty).fvarIds.filter (!fixed.contains ·)
+    deps := deps.insert id ds
+    for d in ds do
+      unless ids.contains d do
+        ids := ids.push d
+        todo := todo.push d
+    if ids.size > cfg.maxParams then reject; return
+  -- Dependencies first, otherwise in order of occurrence.
+  let mut ordered : Array FVarId := #[]
+  while ordered.size < ids.size do
+    let some id := ids.find? fun id =>
+        !ordered.contains id && (deps.getD id #[]).all ordered.contains
+      | reject; return
+    ordered := ordered.push id
+  let xs := ordered.map mkFVar
+  let mut types := #[]
+  for i in [:xs.size] do
+    let ty ← instantiateMVars (← inferType xs[i]!)
+    if !isResolved ty then reject; return
     if (← isProp ty) || (← whnf ty).isSort then reject; return
-    types := types.push ty
-  let mut q := p.abstract (ids.map mkFVar)
-  for i in (List.range ids.size).reverse do
+    types := types.push (ty.abstract (xs.extract 0 i))
+  let mut q := p.abstract xs
+  for i in (List.range xs.size).reverse do
     q := .lam (Name.mkSimple s!"q{i}") types[i]! q .default
   if q.hasMVar || q.hasLooseBVars ||
       (collectFVars {} q).fvarIds.any (!fixed.contains ·) then reject; return

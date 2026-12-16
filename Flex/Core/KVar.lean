@@ -82,3 +82,11 @@ def kappaParamTypes (ty : Expr) : MetaM (List Expr) :=
     let zs := (kappaParamNames xs.size).toArray.map fun z => mkFVar ⟨z⟩
     let types ← xs.mapM inferType
     return (types.mapIdx fun i t => t.replaceFVars (xs.extract 0 i) (zs.extract 0 i)).toList
+
+open Lean Meta in
+/-- Run `k` with κ's placeholders `z0 …` declared at their types, so that its parameter types,
+stated over them, can be inferred and compared. -/
+def KVar.withParamDecls {α} (κ : KVar) (k : MetaM α) : MetaM α := do
+  let lctx := (κ.params.zip κ.paramTypes).foldl (init := ← getLCtx) fun lctx (z, ty) =>
+    if lctx.contains ⟨z⟩ then lctx else lctx.mkLocalDecl ⟨z⟩ z ty
+  withLCtx lctx (← getLocalInstances) k

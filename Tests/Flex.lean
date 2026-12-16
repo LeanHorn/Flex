@@ -479,4 +479,8 @@ example : ∃ κ : (a : Array Int) → Fin a.size → Prop,
     ∀ (a : Array Int) (i : Fin a.size), κ a i → i.val = 0 := by
   flex (backends := [])
 
+-- Nav at a leaf that is not an `∃` (here `True`, κ of arity 0) must not inspect it as one.
+example : ∃ κ : Prop, κ ∧ (κ → True) := by
+  flex (backends := [])
+
 end GuardProofTests

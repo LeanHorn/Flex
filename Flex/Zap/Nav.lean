@@ -50,6 +50,10 @@ partial def nav
     (orPath  : List Bool)
     (residualOut : IO.Ref (Array MVarId)) :
     MetaM Expr := do
+  -- An `∃` over a proposition binds a guard's proof (`solveGuard` in `Zap/Sol1`). Decided
+  -- here: a `(← …)` in an `else if` condition would run for every node, `False` leaves too.
+  let proofExists ← if lamBody.isAppOfArity ``Exists 2
+    then isProp lamBody.appFn!.appArg! else pure false
   -- Or — consume one orPath bit, navigate
   if lamBody.isAppOfArity ``Or 2 then
     let l := lamBody.appFn!.appArg!
@@ -63,9 +67,9 @@ partial def nav
     | true :: restPath =>
       let inner ← nav r binders guards restPath residualOut
       return mkOrInr l r inner
-  -- Exists over a proposition — a guard whose proof the solution uses (`mkGuardSol`):
+  -- Exists over a proposition — a guard whose proof the solution uses:
   -- consume one guard, its proof is the witness
-  else if lamBody.isAppOfArity ``Exists 2 && (← isProp lamBody.appFn!.appArg!) then
+  else if proofExists then
     let α := lamBody.appFn!.appArg!
     let pred := lamBody.appArg!
     match guards with

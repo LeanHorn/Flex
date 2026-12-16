@@ -138,8 +138,15 @@ structure Context where
   /-- Abstractions (symbol, sort) that every Horn clause binds and every relation application
   receives as trailing arguments. -/
   abstractions : Array (String × String) := #[]
+  /-- Binders opened inside the encoding (a definition's parameters, quantified and Horn clause
+  variables), as opposed to the query's fixed variables: no sort may mention them. -/
+  opened : FVarIdSet := {}
 
 abbrev EncodeM := ReaderT Context (StateRefT State MetaM)
+
+/-- Run `k` with `x` among the binders opened inside the encoding (`Context.opened`). -/
+private def withOpened (x : Expr) (k : EncodeM α) : EncodeM α :=
+  withReader (fun c => { c with opened := c.opened.insert x.fvarId! }) k
 
 private def markAbstracted : EncodeM Unit :=
   modify fun s => { s with abstracted := true }
@@ -207,11 +214,13 @@ partial def canonicalType (type : Expr) : MetaM Expr := do
 
 mutual
 
-/-- Encode a closed Lean type as an SMT sort. -/
+/-- Encode a Lean type as an SMT sort. Its free variables must be values fixed for the query
+(`BitVec w` for a clause's `w`; datatypes over such sorts), never type variables. -/
 partial def encodeSort (type : Expr) : EncodeM String := do
   let type ← instantiateMVars type
   let type := type.consumeMData
-  if type.hasLooseBVars || type.hasFVar || type.hasMVar then
+  if type.hasLooseBVars || type.hasMVar ||
+      (type.hasFVar && (collectFVars {} type).fvarIds.any (← read).opened.contains) then
     unsupported m!"open sort {type}"
   let reduced ← canonicalType type
   let pending := (← get).pendingDatatypes
@@ -236,6 +245,15 @@ partial def encodeSort (type : Expr) : EncodeM String := do
       pure (s!"(Array {index} {element})", lossy)
     | _ =>
       if let some width ← bitVecWidth? reduced then pure (s!"(_ BitVec {width})", false) else
+      -- `BitVec w` for a width fixed in the query but not a numeral (a clause's `w`): an
+      -- uninterpreted sort, nonempty as every `BitVec w`; lossy, as it may have more elements
+      -- than `BitVec w` (one for `w = 0`), so a countermodel is not trusted
+      if reduced.isAppOfArity ``BitVec 1 && !reduced.hasLooseBVars then
+        let symbol ← fresh s!"{← ppExpr type}"
+        declare s!"(declare-sort {symbol} 0)"
+        pure (symbol, true)
+      else
+      if reduced.getAppFn.isFVar then unsupported m!"open sort {type}" else
       -- An opaque type is exactly an uninterpreted sort, provided it is nonempty, as every
       -- SMT sort is: a possibly empty type could make a universal premise vacuous.
       if ← isOpaqueType reduced then
@@ -339,7 +357,7 @@ private partial def openParams (name : Name) (static : Array (Option Expr)) (typ
     match static[i] with
     | some argument => openParams name static (body.instantiate1 argument) (i + 1) xs (fixed.push argument) k
     | none =>
-      withLocalDecl binder bi domain fun x =>
+      withLocalDecl binder bi domain fun x => withOpened x do
         openParams name static (body.instantiate1 x) (i + 1) (xs.push x) (fixed.push x) k
   else k xs fixed type
 
@@ -434,7 +452,7 @@ partial def encodeQuantifier (universal : Bool) (name : Name) (domain : Expr) (b
     requireQuantifiers (if universal then "universal quantifier" else "existential quantifier")
   let sort ← encodeSort domain
   let nat ← isNatType domain
-  withLocalDecl name bi domain fun x => do
+  withLocalDecl name bi domain fun x => withOpened x do
     let symbol ← fresh name.toString
     let encoded ← withBinder x symbol (body x)
     let quantifier := if universal then "forall" else "exists"
@@ -447,7 +465,7 @@ partial def encodeQuantifier (universal : Bool) (name : Name) (domain : Expr) (b
 partial def encodeLambda (e : Expr) : EncodeM String := withPolarity .both do
   let .lam name domain body bi := e | unsupported m!"term {e}"
   let sort ← encodeSort (← inferType e)
-  withLocalDecl name bi domain fun x => do
+  withLocalDecl name bi domain fun x => withOpened x do
     let body := (body.instantiate1 x).consumeMData
     let mentions (t : Expr) := t.containsFVar x.fvarId!
     if !mentions body then
@@ -684,7 +702,11 @@ partial def encodeDefinitionApp (e : Expr) (name : Name) (levels : List Level)
     let .forallE _ domain body _ := type' | break
     let isStatic := domain.isSort || (← isClass? domain).isSome || (← isProp domain)
     if isStatic then
-      if argument.hasFVar || argument.hasMVar then unsupported m!"open type or instance argument in {e}"
+      -- a type over values fixed in the query (`RVec (BitVec w)`) encodes like a closed one;
+      -- an instance or proof over them, or a type variable, does not
+      if argument.hasMVar || (argument.hasFVar &&
+          !(domain.isSort && (← try discard (encodeSort argument); pure true catch _ => pure false))) then
+        unsupported m!"open type or instance argument in {e}"
       static := static.push (some argument)
     else
       static := static.push none
@@ -843,7 +865,7 @@ where
       else
         let sort ← encodeSort domain
         let nat ← isNatType domain
-        withLocalDecl name bi domain fun x => do
+        withLocalDecl name bi domain fun x => withOpened x do
           let symbol ← fresh name.toString
           let premises := if nat then premises.push s!"(>= {symbol} 0)" else premises
           withBinder x symbol <|

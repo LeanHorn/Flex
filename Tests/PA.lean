@@ -1537,6 +1537,19 @@ private def elaborate (term : TSyntax `term) : TermElabM Expr := do
   synthesizeSyntheticMVarsNoPostponing
   instantiateMVars e
 
+-- A vector over a width fixed in a clause (`BitVec w`), built in the initial clause: its sort
+-- encodes as an uninterpreted one, so the candidate checks see `(RV.init n r).size = n`.
+structure RV (α : Type) where
+  toArray : Array α
+def RV.size (v : RV α) : Nat := v.toArray.size
+def RV.init (n : Nat) (a : α) : RV α := ⟨Array.replicate n a⟩
+
+example : ∃ κ : (w : Nat) → RV (BitVec w) → Nat → Prop,
+    (∀ (w n : Nat) (r : BitVec w), (RV.init n r).size = n → κ w (RV.init n r) n) ∧
+    (∀ (w : Nat) (b b' : RV (BitVec w)) (n : Nat), κ w b n → b'.size = b.size → κ w b' n) ∧
+    (∀ (w : Nat) (b : RV (BitVec w)) (n i : Nat), κ w b n → i < n → i < b.size) := by
+  fix
+
 -- A dependent template meets slots in order: `q0` at the width, `q1 q2` at the arrays over it.
 run_elab do
   let q ← elaborate (← `(fun (q0 : Int) (q1 q2 : Array (BitVec q0.toNat)) => q2.size = q1.size))
